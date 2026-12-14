@@ -307,9 +307,28 @@ impl Host for AndroidHost {
             if vib.is_null() {
                 return Ok(());
             }
+            // Amplitude par défaut (-1) : le réglage d'intensité du téléphone s'applique.
             let effect = env
                 .call_static_method("android/os/VibrationEffect", "createOneShot", "(JI)Landroid/os/VibrationEffect;", &[JValue::Long(ms as i64), JValue::Int(-1)])?
                 .l()?;
+            // Android 13 et plus : usage MEDIA, la vibration d'un jeu. Sans usage, Android 14 la range en retour
+            // tactile, et le réglage système des vibrations au toucher, souvent coupé, la fait taire (Bouchon !
+            // v0.4.2). VibrationAttributes n'existe pas avant Android 13 : l'exception est effacée et l'on vibre
+            // sans usage, comme avant.
+            let media = (|| -> jni::errors::Result<()> {
+                let usage = env.get_static_field("android/os/VibrationAttributes", "USAGE_MEDIA", "I")?.i()?;
+                let attrs = env
+                    .call_static_method("android/os/VibrationAttributes", "createForUsage", "(I)Landroid/os/VibrationAttributes;", &[JValue::Int(usage)])?
+                    .l()?;
+                env.call_method(&vib, "vibrate", "(Landroid/os/VibrationEffect;Landroid/os/VibrationAttributes;)V", &[JValue::Object(&effect), JValue::Object(&attrs)])?;
+                Ok(())
+            })();
+            if media.is_ok() {
+                return Ok(());
+            }
+            if env.exception_check().unwrap_or(false) {
+                let _ = env.exception_clear();
+            }
             env.call_method(&vib, "vibrate", "(Landroid/os/VibrationEffect;)V", &[JValue::Object(&effect)])?;
             Ok(())
         });
