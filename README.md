@@ -7,8 +7,8 @@ encombré : tout l'art est dans l'ordre des coups. Le mode langue garde la même
 mots et les portes des sens, des personnes, *ser* ou *estar*, *un* ou *une*… et une mauvaise porte renvoie le bloc en
 montrant la bonne réponse. Trois cours : espagnol d'Espagne, espagnol d'Amérique latine, français.
 
-Gratuit, sans pub, sans compte, hors ligne. Mac, Windows, Linux, Android, et dans le navigateur :
-**https://fuera.librejeu.fr**.
+Gratuit, sans pub, sans compte. Mac, Windows, Linux, Android (hors ligne une fois l'appli installée), et dans le
+navigateur (avec une connexion pour ouvrir la page) : **https://fuera.librejeu.fr**.
 
 *English speakers: see [the English section](#english).*
 
@@ -19,7 +19,7 @@ Gratuit, sans pub, sans compte, hors ligne. Mac, Windows, Linux, Android, et dan
 | Navigateur | https://fuera.librejeu.fr |
 | Mac | `Fuera-X.Y.Z.dmg` sur la [page des versions](https://github.com/Guiwald/fuera/releases/latest) ; ouvrir, glisser dans Applications. La première fois : clic droit → Ouvrir (l'appli n'est pas signée par Apple). |
 | Windows | `Fuera-X.Y.Z-windows-x64.zip` ; dézipper, lancer `Fuera.exe` (« Informations complémentaires » → « Exécuter quand même »). |
-| Android | `Fuera-X.Y.Z.apk` ; l'ouvrir sur le téléphone et autoriser l'installation. |
+| Android | `Fuera-X.Y.Z.apk` (Android 8 ou plus récent, processeur ARM 64 bits : arm64) ; l'ouvrir sur le téléphone et autoriser l'installation. |
 | Linux | `Fuera-X.Y.Z-linux-x86_64.tar.gz`. |
 
 **Commandes** : glisser un bloc (doigt ou souris). Au clavier : Tab choisit un bloc, les flèches le lancent, Z annule,
@@ -67,8 +67,10 @@ crowded, so the order of your moves is the puzzle. The language mode keeps the s
 carry meanings, persons, *ser* or *estar*, *un* or *une*…, and a wrong door bounces the block back and shows the right
 answer. Three courses: Spanish from Spain, Latin-American Spanish, and French.
 
-Free, no ads, no account, offline. Mac, Windows, Linux, Android, and in the browser at **https://fuera.librejeu.fr**.
-Downloads are on the [releases page](https://github.com/Guiwald/fuera/releases/latest).
+Free, no ads, no account. Mac, Windows, Linux, Android (offline once the app is installed), and in the browser (with a
+connection to open the page) at **https://fuera.librejeu.fr**. Downloads are on the
+[releases page](https://github.com/Guiwald/fuera/releases/latest); the Android app needs Android 8 or later on a 64-bit
+ARM device (arm64).
 
 Courses: Spanish (Spain or Latin America, meanings in English or French) and French (meanings in English or Spanish),
 each with a 3-minute placement test (A1–B2), a 5-round daily session, nine modes (vocabulary, listening, gender, verbs,
