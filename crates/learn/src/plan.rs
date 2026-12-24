@@ -242,6 +242,8 @@ pub struct Planner<'a> {
     /// Learner's working band (from placement or the content seen so far).
     pub band: Band,
     pub now: f64,
+    /// Whether a text can be heard on this device: recorded, or said by the system voice.
+    heard: &'a dyn Fn(&str) -> bool,
     rng: u64,
 }
 
@@ -297,12 +299,18 @@ pub fn hash_id(prefix: &str, s: &str) -> String {
 
 impl<'a> Planner<'a> {
     pub fn new(content: &'a Content, memory: &'a Memory, base: Base, band: Band, now: f64, seed: u64) -> Planner<'a> {
-        Planner { content, memory, base, latam: content.course.latam, band, now, rng: seed | 1 }
+        Planner { content, memory, base, latam: content.course.latam, band, now, heard: &|_| true, rng: seed | 1 }
     }
 
     /// Spanish glosses as in Latin America (the French course for a Latin-American Spanish speaker).
     pub fn with_latam(mut self, latam: bool) -> Planner<'a> {
         self.latam = latam || self.content.course.latam;
+        self
+    }
+
+    /// What can be heard: listening rounds hide their words, and only ask those.
+    pub fn with_heard(mut self, heard: &'a dyn Fn(&str) -> bool) -> Planner<'a> {
+        self.heard = heard;
         self
     }
 
@@ -428,9 +436,10 @@ impl<'a> Planner<'a> {
         };
         let mut pool = self.word_pool(content_words);
         if listening {
-            // Only words already met, and never a word that sounds like another one (verre, vert, vers).
+            // Only words already met that can be heard here, and never a word that sounds like another one (verre,
+            // vert, vers).
             let homophones = &self.content.homophones;
-            pool.retain(|w| self.memory.card(&w.id()).is_some() && !homophones.contains(&w.lemma));
+            pool.retain(|w| self.memory.card(&w.id()).is_some() && !homophones.contains(&w.lemma) && (self.heard)(&w.lemma));
             if pool.len() < 4 {
                 return self.words(Mode::Words);
             }

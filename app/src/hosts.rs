@@ -30,6 +30,28 @@ pub struct DesktopHost {
 
 #[cfg(not(any(target_os = "android", target_arch = "wasm32")))]
 impl DesktopHost {
+    /// macOS: an installed voice for `lang`, or the nearest one of the same language.
+    #[cfg(target_os = "macos")]
+    fn voice(&mut self, lang: &str) -> Option<String> {
+        if let Some(v) = self.voices.get(lang) {
+            return v.clone();
+        }
+        let (l, region) = lang.split_once('-').unwrap_or((lang, ""));
+        let out = std::process::Command::new("say").args(["-v", "?"]).output().ok();
+        let list = out.map(|o| String::from_utf8_lossy(&o.stdout).to_string()).unwrap_or_default();
+        // Lines like "Mónica              es_ES    # Hola…": take the name before the locale.
+        let pick = |loc: &str| {
+            list.lines().find(|x| x.contains(loc)).map(|x| x.split(loc).next().unwrap_or("").trim().to_string()).filter(|n| !n.is_empty())
+        };
+        let mut v = pick(&format!(" {l}_{region}"));
+        if v.is_none() && l == "es" && region != "ES" {
+            v = pick(" es_US").or_else(|| pick(" es_419"));
+        }
+        let v = v.or_else(|| pick(&format!(" {l}_")));
+        self.voices.insert(lang.to_string(), v.clone());
+        v
+    }
+
     pub fn new() -> DesktopHost {
         let dir = std::env::var_os("FUERA_DATA")
             .map(std::path::PathBuf::from)
@@ -86,24 +108,8 @@ impl Host for DesktopHost {
         }
         let (l, region) = lang.split_once('-').unwrap_or((lang, ""));
         #[cfg(target_os = "macos")]
-        {
-            if !self.voices.contains_key(lang) {
-                let out = std::process::Command::new("say").args(["-v", "?"]).output().ok();
-                let list = out.map(|o| String::from_utf8_lossy(&o.stdout).to_string()).unwrap_or_default();
-                // Lines like "Mónica              es_ES    # Hola…": take the name before the locale.
-                let pick = |loc: &str| {
-                    list.lines().find(|x| x.contains(loc)).map(|x| x.split(loc).next().unwrap_or("").trim().to_string()).filter(|n| !n.is_empty())
-                };
-                let mut v = pick(&format!(" {l}_{region}"));
-                if v.is_none() && l == "es" && region != "ES" {
-                    v = pick(" es_US").or_else(|| pick(" es_419"));
-                }
-                let v = v.or_else(|| pick(&format!(" {l}_")));
-                self.voices.insert(lang.to_string(), v);
-            }
-            if let Some(Some(v)) = self.voices.get(lang) {
-                self.speech = std::process::Command::new("say").args(["-v", v, "-r", "165", text]).spawn().ok();
-            }
+        if let Some(v) = self.voice(lang) {
+            self.speech = std::process::Command::new("say").args(["-v", &v, "-r", "165", text]).spawn().ok();
         }
         #[cfg(target_os = "windows")]
         {
@@ -126,6 +132,20 @@ impl Host for DesktopHost {
                 .ok();
         }
         let _ = (l, region);
+    }
+
+    /// macOS: a voice is installed. Linux: one of the two speech programs is. Windows: not known, asking PowerShell
+    /// would freeze the game for a second.
+    fn can_speak(&mut self, lang: &str) -> bool {
+        #[cfg(target_os = "macos")]
+        return self.voice(lang).is_some();
+        #[cfg(target_os = "linux")]
+        return std::env::var_os("PATH").is_some_and(|p| std::env::split_paths(&p).any(|d| d.join("espeak-ng").is_file() || d.join("spd-say").is_file()));
+        #[allow(unreachable_code)]
+        {
+            let _ = lang;
+            false
+        }
     }
 
     /// Opens a link (the feedback mail) with the system.
@@ -219,6 +239,14 @@ impl Host for WebHost {
         }
     }
 
+    /// Some browsers list their voices a moment after the first call: until then, "not known".
+    fn can_speak(&mut self, lang: &str) -> bool {
+        use wasm_bindgen::JsCast;
+        let l = lang.split('-').next().unwrap_or(lang);
+        let Some(Ok(synth)) = web_sys::window().map(|w| w.speech_synthesis()) else { return false };
+        synth.get_voices().iter().any(|v| v.dyn_into::<web_sys::SpeechSynthesisVoice>().is_ok_and(|v| v.lang().to_lowercase().starts_with(l)))
+    }
+
     fn vibrate(&mut self, ms: u32) {
         if let Some(w) = web_sys::window() {
             let _ = w.navigator().vibrate_with_duration(ms);
@@ -295,6 +323,16 @@ fn with_env<T>(
     r.map_err(|e| log::warn!("JNI: {e}")).ok()
 }
 
+/// `java.util.Locale` of a language like "es-ES".
+#[cfg(target_os = "android")]
+fn java_locale<'a>(env: &mut jni::JNIEnv<'a>, lang: &str) -> jni::errors::Result<jni::objects::JObject<'a>> {
+    use jni::objects::JValue;
+    let (l, region) = lang.split_once('-').unwrap_or((lang, ""));
+    let l = env.new_string(l)?;
+    let region = env.new_string(region)?;
+    env.new_object("java/util/Locale", "(Ljava/lang/String;Ljava/lang/String;)V", &[JValue::Object(&l), JValue::Object(&region)])
+}
+
 /// Ends the process if Android has destroyed the activity (setting change it recreates the activity for, "don't keep
 /// activities", memory…). Its main thread is then waiting for the game loop to finish, but winit ignores the
 /// destruction and refuses a second loop in the same process: without this, the app opened again stays frozen.
@@ -363,14 +401,21 @@ impl Host for AndroidHost {
         "android"
     }
 
+    /// No engine, an engine still starting, or one without this language: `isLanguageAvailable` is negative.
+    fn can_speak(&mut self, lang: &str) -> bool {
+        let Some(tts) = self.tts.clone() else { return false };
+        self.with_env(|env, _| {
+            let locale = java_locale(env, lang)?;
+            env.call_method(tts.as_obj(), "isLanguageAvailable", "(Ljava/util/Locale;)I", &[jni::objects::JValue::Object(&locale)])?.i()
+        })
+        .is_some_and(|r| r >= 0)
+    }
+
     fn speak(&mut self, text: &str, lang: &str) {
         use jni::objects::{JObject, JValue};
         let Some(tts) = self.tts.clone() else { return };
-        let (l, region) = lang.split_once('-').unwrap_or((lang, ""));
         self.with_env(|env, _| {
-            let ll = env.new_string(l)?;
-            let cc = env.new_string(region)?;
-            let locale = env.new_object("java/util/Locale", "(Ljava/lang/String;Ljava/lang/String;)V", &[JValue::Object(&ll), JValue::Object(&cc)])?;
+            let locale = java_locale(env, lang)?;
             let _ = env.call_method(tts.as_obj(), "setLanguage", "(Ljava/util/Locale;)I", &[JValue::Object(&locale)])?;
             let _ = env.call_method(tts.as_obj(), "setSpeechRate", "(F)I", &[JValue::Float(0.9)])?;
             let t = env.new_string(text)?;

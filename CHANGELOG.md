@@ -7,6 +7,9 @@
 - **Android, jeu figé** : quitter avec Retour depuis l'accueil puis rouvrir le jeu donnait un écran vide ; changer
   certains réglages du téléphone (texte en gras, par exemple) pendant une partie bloquait le jeu. C'est corrigé.
 - Android : la voix du système marche aussi avec un autre moteur vocal que celui de Google.
+- **Mode Écoute** : sans voix du système pour la langue apprise, le jeu ne propose plus que des mots enregistrés. Avant,
+  un mot sans enregistrement restait muet, donc impossible à deviner. Sur Windows, où le jeu ne sait pas si une voix est
+  installée, c'est toujours le cas.
 - Android : la mémoire utilisée par chaque vibration, partage ou lecture à voix haute est rendue aussitôt.
 
 ## 1.1.0

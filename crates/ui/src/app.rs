@@ -28,6 +28,11 @@ pub trait Host {
     fn store(&mut self, text: &str);
     /// Speaks a text with the system voice (`lang` like "es-ES").
     fn speak(&mut self, _text: &str, _lang: &str) {}
+    /// Whether `speak` can be heard in this language: false when the device has no voice for it, or when it is not
+    /// known. Listening rounds then keep to the recorded words.
+    fn can_speak(&mut self, _lang: &str) -> bool {
+        false
+    }
     fn vibrate(&mut self, _ms: u32) {}
     fn open_url(&mut self, _url: &str) {}
     /// Hands a message to the system's share sheet (Android, phones' browsers), where the player picks an app and
@@ -631,6 +636,12 @@ impl App {
             Screen::Placed(_) => "placed",
             Screen::Courses => "courses",
         }
+    }
+
+    /// The round on screen hides its words: they can only be heard (tests).
+    #[doc(hidden)]
+    pub fn round_is_audio_only(&self) -> bool {
+        matches!(&self.screen, Screen::LearnPlay(p) if p.round.tiles.iter().any(|t| t.hidden))
     }
 
     /// Plays the hint move (screenshots and tests).

@@ -133,8 +133,12 @@ impl App {
         let seed = (now * 86_400.0) as u64 ^ (self.time * 1000.0) as u64;
         self.content();
         let content = self.content.as_ref().unwrap();
+        let course = content.course;
+        let voice = mode == Mode::Listening && self.host.can_speak(course.locale());
+        let pack = self.voices.get(course.voice_pack());
+        let heard = |text: &str| voice || pack.is_some_and(|v| v.has(text));
         let round = {
-            let mut p = Planner::new(content, &self.memory, base, band, now, seed).with_latam(latam);
+            let mut p = Planner::new(content, &self.memory, base, band, now, seed).with_latam(latam).with_heard(&heard);
             p.plan(mode)
         };
         let Some(mut round) = round else { return };

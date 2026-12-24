@@ -228,3 +228,52 @@ fn feedback_carries_the_reported_words() {
     assert!(save.borrow().contains("fb.flags=fr"), "reports stay saved (a closed share sheet loses nothing)");
     assert!(sent[0].contains("android") || sent[0].contains("linux") || sent[0].contains("macos") || sent[0].contains("windows"));
 }
+
+/// A device without a system voice: records what it is asked to say.
+struct Mute {
+    save: String,
+    asked: std::rc::Rc<std::cell::RefCell<Vec<String>>>,
+}
+impl Host for Mute {
+    fn load(&mut self) -> Option<String> {
+        Some(self.save.clone())
+    }
+    fn store(&mut self, _t: &str) {}
+    fn now_days(&self) -> f64 {
+        20_400.3
+    }
+    fn speak(&mut self, text: &str, _lang: &str) {
+        self.asked.borrow_mut().push(text.to_string());
+    }
+}
+
+#[test]
+fn listening_without_a_system_voice_keeps_to_recorded_words() {
+    use fuera_learn::content::{Content, Course};
+    let pack = include_bytes!("../../../assets/es/voces/voces-es.fvox");
+    let v = fuera_learn::voice::Voices::parse(pack.to_vec()).unwrap();
+    let words = Content::load(Course::SPAIN).words;
+    let card = |id: String| format!("m.{id}=1,2,3,4,5,6\n");
+    let silent: Vec<String> = words.iter().filter(|w| !v.has(&w.lemma)).take(150).map(|w| card(w.id())).collect();
+    let recorded: Vec<String> = words.iter().filter(|w| v.has(&w.lemma)).take(150).map(|w| card(w.id())).collect();
+    // Words met: with and without a recording, then only without (the round falls back to written words).
+    for (known, hidden) in [([silent.concat(), recorded.concat()].concat(), true), (silent.concat(), false)] {
+        let asked = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+        let mut app = App::new(Box::new(Mute { save: format!("lang=fr\ncourse=es\nes_variant=es\nl.placed=B2\n{known}"), asked: asked.clone() }));
+        app.resize(412, 915, 0.0, 0.0);
+        app.set_voices("es", pack.to_vec());
+        for _ in 0..20 {
+            app.open("mode:1");
+            app.open("go");
+            assert_eq!(app.screen_name(), "round");
+            assert_eq!(app.round_is_audio_only(), hidden, "words to guess by ear");
+            while app.auto_move() {
+                run(&mut app, 20);
+            }
+            run(&mut app, 60);
+        }
+        if hidden {
+            assert!(asked.borrow().is_empty(), "no recording and no voice: {:?}", asked.borrow());
+        }
+    }
+}
