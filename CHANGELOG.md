@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 1.1.1
+
+- **Vibrations sur Android 13 et plus** : elles se sentent même quand le retour tactile du téléphone est coupé.
+  Le réglage « Vibrations » de ¡Fuera! les coupe toujours.
+- Android : la mémoire utilisée par chaque vibration, partage ou lecture à voix haute est rendue aussitôt.
+
 ## 1.1.0
 
 - **Apprendre le français**, depuis l'espagnol ou l'anglais : 2 253 mots du A1 au B2 (sens en espagnol d'Espagne
