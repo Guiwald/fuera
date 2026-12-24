@@ -7,7 +7,9 @@ impl Host for Fake {
     fn load(&mut self) -> Option<String> {
         Some("lang=fr\n".into())
     }
-    fn store(&mut self, _t: &str) {}
+    fn store(&mut self, _t: &str) -> bool {
+        true
+    }
     fn today(&self) -> i64 {
         20_400
     }

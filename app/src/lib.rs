@@ -3,6 +3,8 @@
 
 mod audio;
 mod hosts;
+#[cfg(not(target_arch = "wasm32"))]
+mod savefile;
 
 use std::rc::Rc;
 

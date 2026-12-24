@@ -25,7 +25,8 @@ use crate::theme::{self, col, col_a, shade};
 pub trait Host {
     /// The saved progress, if any.
     fn load(&mut self) -> Option<String>;
-    fn store(&mut self, text: &str);
+    /// Saves the progress; false if it could not be written (the app tries again at the next action).
+    fn store(&mut self, text: &str) -> bool;
     /// Speaks a text with the system voice (`lang` like "es-ES").
     fn speak(&mut self, _text: &str, _lang: &str) {}
     /// Whether `speak` can be heard in this language: false when the device has no voice for it, or when it is not
@@ -376,8 +377,7 @@ impl App {
     fn persist(&mut self) {
         if self.save.dirty {
             let t = self.save.to_text();
-            self.host.store(&t);
-            self.save.dirty = false;
+            self.save.dirty = !self.host.store(&t);
         }
     }
 

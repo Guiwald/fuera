@@ -5,7 +5,9 @@ use tiny_skia::Pixmap;
 struct Fake;
 impl Host for Fake {
     fn load(&mut self) -> Option<String> { Some("lang=es\nc0=3\n".into()) }
-    fn store(&mut self, _t: &str) {}
+    fn store(&mut self, _t: &str) -> bool {
+        true
+    }
 }
 
 fn shot(app: &mut App, pm: &mut Pixmap, dir: &str, name: &str) {

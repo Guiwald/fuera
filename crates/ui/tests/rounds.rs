@@ -17,8 +17,9 @@ impl Host for Shared {
     fn load(&mut self) -> Option<String> {
         Some(self.save.borrow().clone())
     }
-    fn store(&mut self, t: &str) {
+    fn store(&mut self, t: &str) -> bool {
         *self.save.borrow_mut() = t.to_string();
+        true
     }
     fn today(&self) -> i64 {
         20_410
@@ -39,8 +40,9 @@ impl Host for Fake {
     fn load(&mut self) -> Option<String> {
         Some(self.save.clone())
     }
-    fn store(&mut self, t: &str) {
+    fn store(&mut self, t: &str) -> bool {
         self.save = t.to_string();
+        true
     }
     fn today(&self) -> i64 {
         self.day as i64
@@ -238,7 +240,9 @@ impl Host for Mute {
     fn load(&mut self) -> Option<String> {
         Some(self.save.clone())
     }
-    fn store(&mut self, _t: &str) {}
+    fn store(&mut self, _t: &str) -> bool {
+        true
+    }
     fn now_days(&self) -> f64 {
         20_400.3
     }
@@ -276,4 +280,39 @@ fn listening_without_a_system_voice_keeps_to_recorded_words() {
             assert!(asked.borrow().is_empty(), "no recording and no voice: {:?}", asked.borrow());
         }
     }
+}
+
+/// A device whose storage is full while `full` is set.
+struct Full {
+    save: std::rc::Rc<std::cell::RefCell<String>>,
+    full: std::rc::Rc<std::cell::Cell<bool>>,
+}
+impl Host for Full {
+    fn load(&mut self) -> Option<String> {
+        None
+    }
+    fn store(&mut self, t: &str) -> bool {
+        if !self.full.get() {
+            *self.save.borrow_mut() = t.to_string();
+        }
+        !self.full.get()
+    }
+}
+
+#[test]
+fn a_save_that_failed_is_tried_again() {
+    let save = std::rc::Rc::new(std::cell::RefCell::new(String::new()));
+    let full = std::rc::Rc::new(std::cell::Cell::new(true));
+    let mut app = App::new(Box::new(Full { save: save.clone(), full: full.clone() }));
+    app.resize(412, 915, 0.0, 0.0);
+    app.open("level:0");
+    while app.auto_move() {
+        run(&mut app, 15);
+    }
+    run(&mut app, 60);
+    assert_eq!(*save.borrow(), "", "nothing could be written");
+    // Room again: any action saves the level won, even one that changes nothing by itself.
+    full.set(false);
+    app.open("settings");
+    assert!(save.borrow().contains("c0="), "{}", save.borrow());
 }

@@ -10,6 +10,8 @@
 - **Mode Écoute** : sans voix du système pour la langue apprise, le jeu ne propose plus que des mots enregistrés. Avant,
   un mot sans enregistrement restait muet, donc impossible à deviner. Sur Windows, où le jeu ne sait pas si une voix est
   installée, c'est toujours le cas.
+- **Sauvegarde** (applis) : un fichier de progrès abîmé ne fait plus repartir de zéro, le jeu reprend sa copie ou ce qui
+  reste lisible. Si l'enregistrement échoue (mémoire pleine), il est retenté à l'action suivante.
 - Android : la mémoire utilisée par chaque vibration, partage ou lecture à voix haute est rendue aussitôt.
 
 ## 1.1.0

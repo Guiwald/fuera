@@ -21,7 +21,7 @@ pub fn window_attributes() -> WindowAttributes {
 
 #[cfg(not(any(target_os = "android", target_arch = "wasm32")))]
 pub struct DesktopHost {
-    path: std::path::PathBuf,
+    file: crate::savefile::SaveFile,
     speech: Option<std::process::Child>,
     /// macOS: name of an installed voice for each locale asked for (es-ES, es-MX, fr-FR), looked up once.
     #[cfg(target_os = "macos")]
@@ -57,9 +57,8 @@ impl DesktopHost {
             .map(std::path::PathBuf::from)
             .or_else(|| directories::ProjectDirs::from("fr", "guiwald", "fuera").map(|d| d.data_dir().to_path_buf()))
             .unwrap_or_else(|| std::path::PathBuf::from("."));
-        let _ = std::fs::create_dir_all(&dir);
         DesktopHost {
-            path: dir.join("progress.txt"),
+            file: crate::savefile::SaveFile::new(&dir),
             speech: None,
             #[cfg(target_os = "macos")]
             voices: Default::default(),
@@ -77,14 +76,11 @@ impl Default for DesktopHost {
 #[cfg(not(any(target_os = "android", target_arch = "wasm32")))]
 impl Host for DesktopHost {
     fn load(&mut self) -> Option<String> {
-        std::fs::read_to_string(&self.path).ok()
+        self.file.load()
     }
 
-    fn store(&mut self, text: &str) {
-        let tmp = self.path.with_extension("tmp");
-        if std::fs::write(&tmp, text).is_ok() {
-            let _ = std::fs::rename(&tmp, &self.path);
-        }
+    fn store(&mut self, text: &str) -> bool {
+        self.file.store(text)
     }
 
     fn locale(&self) -> String {
@@ -222,10 +218,9 @@ impl Host for WebHost {
         s.get_item("fuera-progress").ok()?
     }
 
-    fn store(&mut self, text: &str) {
-        if let Some(Ok(Some(s))) = web_sys::window().map(|w| w.local_storage()) {
-            let _ = s.set_item("fuera-progress", text);
-        }
+    fn store(&mut self, text: &str) -> bool {
+        let Some(Ok(Some(s))) = web_sys::window().map(|w| w.local_storage()) else { return false };
+        s.set_item("fuera-progress", text).is_ok()
     }
 
     fn speak(&mut self, text: &str, lang: &str) {
@@ -278,7 +273,7 @@ pub fn window_attributes() -> WindowAttributes {
 #[cfg(target_os = "android")]
 pub struct AndroidHost {
     app: winit::platform::android::activity::AndroidApp,
-    path: std::path::PathBuf,
+    file: crate::savefile::SaveFile,
     /// android.speech.tts.TextToSpeech, created at start-up so that it is ready when needed.
     tts: Option<jni::objects::GlobalRef>,
 }
@@ -287,8 +282,7 @@ pub struct AndroidHost {
 impl AndroidHost {
     pub fn new(app: winit::platform::android::activity::AndroidApp) -> AndroidHost {
         let dir = app.internal_data_path().unwrap_or_else(|| std::path::PathBuf::from("/data/local/tmp/fuera"));
-        let _ = std::fs::create_dir_all(&dir);
-        let mut h = AndroidHost { path: dir.join("progress.txt"), app, tts: None };
+        let mut h = AndroidHost { file: crate::savefile::SaveFile::new(&dir), app, tts: None };
         h.tts = h.with_env(|env, activity| {
             // No listener: TextToSpeech checks for null before calling it.
             let tts = env.new_object(
@@ -352,14 +346,11 @@ pub fn end_if_destroyed(app: &winit::platform::android::activity::AndroidApp) {
 #[cfg(target_os = "android")]
 impl Host for AndroidHost {
     fn load(&mut self) -> Option<String> {
-        std::fs::read_to_string(&self.path).ok()
+        self.file.load()
     }
 
-    fn store(&mut self, text: &str) {
-        let tmp = self.path.with_extension("tmp");
-        if std::fs::write(&tmp, text).is_ok() {
-            let _ = std::fs::rename(&tmp, &self.path);
-        }
+    fn store(&mut self, text: &str) -> bool {
+        self.file.store(text)
     }
 
     fn vibrate(&mut self, ms: u32) {
