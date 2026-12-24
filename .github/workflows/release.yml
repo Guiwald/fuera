@@ -1,6 +1,6 @@
 # Publication d'une version : envoyer l'étiquette vX.Y.Z (ou lancer à la main en donnant l'étiquette).
-# Fabrique le .dmg (Mac universel), le .zip Windows, l'.apk signé, le .tar.gz Linux et la version web ; met la
-# version web en ligne sur l'hébergement OVH (SFTP) et publie le tout sur la page des versions.
+# Fabrique le .dmg (Mac universel), le .zip Windows, l'.apk signé, le .tar.gz Linux et la version web ;
+# publie le tout sur la page des versions, puis met la version web en ligne sur l'hébergement OVH (SFTP).
 name: Publication
 
 on:
@@ -118,7 +118,7 @@ jobs:
           path: dist/*.tar.gz
 
   web:
-    name: Web (et mise en ligne sur OVH)
+    name: Web
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -136,18 +136,6 @@ jobs:
           cargo run --release -p xtask -- web dist/web
           V="${TAG#v}"
           (cd dist/web && zip -qr "../Fuera-$V-web.zip" .)
-      - name: Mise en ligne (OVH, SFTP)
-        env:
-          HOST: ${{ secrets.OVH_SFTP_HOST }}
-          USER: ${{ secrets.OVH_SFTP_USER }}
-          PASS: ${{ secrets.OVH_SFTP_PASSWORD }}
-        run: |
-          if [ -z "$PASS" ]; then
-            echo "::warning::Pas de secret OVH_SFTP_PASSWORD : version web non mise en ligne."
-            exit 0
-          fi
-          sudo apt-get update -qq && sudo apt-get install -y -qq lftp
-          lftp -u "$USER,$PASS" "sftp://$HOST" -e "set sftp:auto-confirm yes; set net:max-retries 3; mirror -R --delete --verbose dist/web .; bye"
       - uses: actions/upload-artifact@v4
         with:
           name: web
@@ -178,3 +166,31 @@ jobs:
           else
             gh release create "$TAG" artifacts/*/* --title "¡Fuera! ${TAG#v}" --notes-file notes.md
           fi
+
+  # En dernier : si une fabrication échoue, le site reste sur la version précédente, comme la page des versions.
+  site:
+    name: Mise en ligne du site
+    needs: publish
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: web
+          path: artifacts
+      - name: Version web
+        run: |
+          mkdir -p dist
+          unzip -q "artifacts/Fuera-${TAG#v}-web.zip" -d dist/web
+          test -s dist/web/index.html && test -s dist/web/fuera_bg.wasm
+      - name: Mise en ligne (OVH, SFTP)
+        env:
+          HOST: ${{ secrets.OVH_SFTP_HOST }}
+          USER: ${{ secrets.OVH_SFTP_USER }}
+          PASS: ${{ secrets.OVH_SFTP_PASSWORD }}
+        run: |
+          if [ -z "$PASS" ]; then
+            echo "::warning::Pas de secret OVH_SFTP_PASSWORD : version web non mise en ligne."
+            exit 0
+          fi
+          sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+          lftp -u "$USER,$PASS" "sftp://$HOST" -e "set sftp:auto-confirm yes; set net:max-retries 3; mirror -R --delete --verbose dist/web .; bye"
