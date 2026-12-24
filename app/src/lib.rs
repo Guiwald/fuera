@@ -49,10 +49,12 @@ pub struct Runner {
     modifiers: winit::keyboard::ModifiersState,
     /// Voice packs already asked for (loaded, being downloaded, or missing).
     voices_tried: std::collections::HashSet<&'static str>,
+    #[cfg(target_os = "android")]
+    android: winit::platform::android::activity::AndroidApp,
 }
 
 impl Runner {
-    pub fn new(app: App) -> Runner {
+    pub fn new(app: App, #[cfg(target_os = "android")] android: winit::platform::android::activity::AndroidApp) -> Runner {
         Runner {
             app,
             window: None,
@@ -65,6 +67,8 @@ impl Runner {
             touch: None,
             modifiers: Default::default(),
             voices_tried: Default::default(),
+            #[cfg(target_os = "android")]
+            android,
         }
     }
 
@@ -235,6 +239,11 @@ impl ApplicationHandler for Runner {
     }
 
     fn about_to_wait(&mut self, el: &ActiveEventLoop) {
+        // The activity loses its surface before it is destroyed: nothing to ask while the game is on screen.
+        #[cfg(target_os = "android")]
+        if self.surface.is_none() {
+            hosts::end_if_destroyed(&self.android);
+        }
         let now = Instant::now();
         let dt = (now - self.last).as_secs_f32();
         self.last = now;
@@ -274,8 +283,8 @@ fn android_main(app: winit::platform::android::activity::AndroidApp) {
             return;
         }
     };
-    let host = hosts::AndroidHost::new(app);
-    let mut runner = Runner::new(App::new(Box::new(host)));
+    let host = hosts::AndroidHost::new(app.clone());
+    let mut runner = Runner::new(App::new(Box::new(host)), app);
     if let Err(e) = event_loop.run_app(&mut runner) {
         log::error!("{e}");
     }

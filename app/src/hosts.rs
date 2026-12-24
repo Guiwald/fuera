@@ -274,17 +274,41 @@ impl AndroidHost {
     }
 
     fn with_env<T>(&self, f: impl FnOnce(&mut jni::JNIEnv, &jni::objects::JObject) -> jni::errors::Result<T>) -> Option<T> {
-        let vm = unsafe { jni::JavaVM::from_raw(self.app.vm_as_ptr() as *mut jni::sys::JavaVM) }.ok()?;
-        let mut env = vm.attach_current_thread().ok()?;
-        let activity = unsafe { jni::objects::JObject::from_raw(self.app.activity_as_ptr() as jni::sys::jobject) };
-        // The thread stays attached to the JVM: without a frame, every local reference would live as long as the game.
-        let r = env.with_local_frame(16, |env| f(env, &activity));
-        if env.exception_check().unwrap_or(false) {
-            let _ = env.exception_describe();
-            let _ = env.exception_clear();
-        }
-        r.map_err(|e| log::warn!("JNI: {e}")).ok()
+        with_env(&self.app, f)
     }
+}
+
+#[cfg(target_os = "android")]
+fn with_env<T>(
+    app: &winit::platform::android::activity::AndroidApp,
+    f: impl FnOnce(&mut jni::JNIEnv, &jni::objects::JObject) -> jni::errors::Result<T>,
+) -> Option<T> {
+    let vm = unsafe { jni::JavaVM::from_raw(app.vm_as_ptr() as *mut jni::sys::JavaVM) }.ok()?;
+    let mut env = vm.attach_current_thread().ok()?;
+    let activity = unsafe { jni::objects::JObject::from_raw(app.activity_as_ptr() as jni::sys::jobject) };
+    // The thread stays attached to the JVM: without a frame, every local reference would live as long as the game.
+    let r = env.with_local_frame(16, |env| f(env, &activity));
+    if env.exception_check().unwrap_or(false) {
+        let _ = env.exception_describe();
+        let _ = env.exception_clear();
+    }
+    r.map_err(|e| log::warn!("JNI: {e}")).ok()
+}
+
+/// Ends the process if Android has destroyed the activity (setting change it recreates the activity for, "don't keep
+/// activities", memory…). Its main thread is then waiting for the game loop to finish, but winit ignores the
+/// destruction and refuses a second loop in the same process: without this, the app opened again stays frozen.
+/// Progress is saved as it is made; Android starts a new process when the player comes back.
+#[cfg(target_os = "android")]
+pub fn end_if_destroyed(app: &winit::platform::android::activity::AndroidApp) {
+    with_env(app, |env, activity| {
+        if env.call_method(activity, "isDestroyed", "()Z", &[])?.z()? {
+            log::info!("activity destroyed: end of the process");
+            let pid = env.call_static_method("android/os/Process", "myPid", "()I", &[])?;
+            env.call_static_method("android/os/Process", "killProcess", "(I)V", &[pid.borrow()])?;
+        }
+        Ok(())
+    });
 }
 
 #[cfg(target_os = "android")]
@@ -361,9 +385,11 @@ impl Host for AndroidHost {
         });
     }
 
+    /// To the background, like the Home button. Not `finish`: it destroys the activity, and the game loop cannot start
+    /// again in the same process (see `end_if_destroyed`).
     fn quit(&mut self) {
         self.with_env(|env, activity| {
-            env.call_method(activity, "finish", "()V", &[])?;
+            env.call_method(activity, "moveTaskToBack", "(Z)Z", &[jni::objects::JValue::Bool(1)])?;
             Ok(())
         });
     }

@@ -4,6 +4,9 @@
 
 - **Vibrations sur Android 13 et plus** : elles se sentent même quand le retour tactile du téléphone est coupé.
   Le réglage « Vibrations » de ¡Fuera! les coupe toujours.
+- **Android, jeu figé** : quitter avec Retour depuis l'accueil puis rouvrir le jeu donnait un écran vide ; changer
+  certains réglages du téléphone (texte en gras, par exemple) pendant une partie bloquait le jeu. C'est corrigé.
+- Android : la voix du système marche aussi avec un autre moteur vocal que celui de Google.
 - Android : la mémoire utilisée par chaque vibration, partage ou lecture à voix haute est rendue aussitôt.
 
 ## 1.1.0

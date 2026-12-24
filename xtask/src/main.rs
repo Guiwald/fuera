@@ -144,6 +144,11 @@ fn apk() -> Res {
     android:versionCode="{code}"
     android:versionName="{v}">
     <uses-permission android:name="android.permission.VIBRATE" />
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
     <application
         android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
@@ -155,7 +160,7 @@ fn apk() -> Res {
             android:exported="true"
             android:launchMode="singleTask"
             android:screenOrientation="sensorPortrait"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection">
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|fontWeightAdjustment|locale|layoutDirection|grammaticalGender|colorMode|touchscreen|mcc|mnc|assetsPaths">
             <meta-data android:name="android.app.lib_name" android:value="fuera" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
