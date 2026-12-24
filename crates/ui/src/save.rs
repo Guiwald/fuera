@@ -54,3 +54,44 @@ impl Save {
         self.map.range(p.to_string()..).take_while(move |(k, _)| k.starts_with(p)).map(|(k, v)| (k.as_str(), v.as_str()))
     }
 }
+
+/// Two copies of the app (two tabs) share one save: what this one changed since `base`, the last text it read or wrote,
+/// put on top of what the other has written since (`theirs`). A level keeps its best result.
+pub fn merge(base: &str, mine: &str, theirs: &str) -> String {
+    let (base, mine, mut out) = (Save::parse(base), Save::parse(mine), Save::parse(theirs));
+    for (k, v) in &mine.map {
+        let level = k.strip_prefix('c').is_some_and(|n| n.parse::<u32>().is_ok());
+        if base.get(k) != Some(v) && !(level && out.get_u32(k) > mine.get_u32(k)) {
+            out.map.insert(k.clone(), v.clone());
+        }
+    }
+    out.to_text()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn two_tabs_keep_each_other_s_progress() {
+        let start = "c0=3\nlang=fr\nm.w:casa|n=1\n";
+        // Tab A wins level 1; tab B, opened before, reviews a word, then changes a setting.
+        let a = "c0=3\nc1=2\nlang=fr\nm.w:casa|n=1\n";
+        let b = "c0=3\nlang=fr\nm.w:casa|n=2\n";
+        let stored = merge(start, b, a);
+        assert_eq!(stored, "c0=3\nc1=2\nlang=fr\nm.w:casa|n=2\n");
+        let b2 = "c0=3\nlang=es\nm.w:casa|n=2\n";
+        let stored = merge(b, b2, &stored);
+        assert_eq!(stored, "c0=3\nc1=2\nlang=es\nm.w:casa|n=2\n");
+        // Tab A goes on: B's word and setting stay.
+        let a2 = "c0=3\nc1=2\nc2=1\nlang=fr\nm.w:casa|n=1\n";
+        assert_eq!(merge(a, a2, &stored), "c0=3\nc1=2\nc2=1\nlang=es\nm.w:casa|n=2\n");
+    }
+
+    #[test]
+    fn a_level_won_in_both_tabs_keeps_its_best() {
+        assert_eq!(merge("", "c4=1\n", "c4=3\n"), "c4=3\n");
+        assert_eq!(merge("", "c4=3\n", "c4=1\n"), "c4=3\n");
+        assert_eq!(merge("course=es\n", "course=fr\n", "course=es\n"), "course=fr\n");
+    }
+}

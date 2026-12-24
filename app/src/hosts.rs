@@ -175,7 +175,11 @@ pub fn window_attributes() -> WindowAttributes {
 }
 
 #[cfg(target_arch = "wasm32")]
-pub struct WebHost;
+#[derive(Default)]
+pub struct WebHost {
+    /// The last save read or written by this tab.
+    last: String,
+}
 
 #[cfg(target_arch = "wasm32")]
 impl Host for WebHost {
@@ -215,12 +219,22 @@ impl Host for WebHost {
 
     fn load(&mut self) -> Option<String> {
         let s = web_sys::window()?.local_storage().ok()??;
-        s.get_item("fuera-progress").ok()?
+        let t = s.get_item("fuera-progress").ok()?;
+        self.last = t.clone().unwrap_or_default();
+        t
     }
 
     fn store(&mut self, text: &str) -> bool {
         let Some(Ok(Some(s))) = web_sys::window().map(|w| w.local_storage()) else { return false };
-        s.set_item("fuera-progress", text).is_ok()
+        // Something else than what this tab left there: another tab has saved since.
+        let ok = match s.get_item("fuera-progress") {
+            Ok(Some(t)) if t != self.last => s.set_item("fuera-progress", &fuera_ui::save::merge(&self.last, text, &t)).is_ok(),
+            _ => s.set_item("fuera-progress", text).is_ok(),
+        };
+        if ok {
+            self.last = text.to_string();
+        }
+        ok
     }
 
     fn speak(&mut self, text: &str, lang: &str) {

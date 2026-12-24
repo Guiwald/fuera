@@ -299,7 +299,7 @@ pub fn start() {
     console_error_panic_hook::set_once();
     let _ = console_log::init_with_level(if cfg!(debug_assertions) { log::Level::Debug } else { log::Level::Info });
     let event_loop = winit::event_loop::EventLoop::new().expect("event loop");
-    let runner = Runner::new(App::new(Box::new(hosts::WebHost)));
+    let runner = Runner::new(App::new(Box::new(hosts::WebHost::default())));
     event_loop.spawn_app(runner);
 }
 
