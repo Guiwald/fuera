@@ -162,8 +162,33 @@ impl Host for DesktopHost {
 #[cfg(not(target_arch = "wasm32"))]
 fn now_days_local() -> f64 {
     let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs_f64()).unwrap_or(0.0);
-    // The local offset is not known without a time-zone library; UTC days are close enough for streaks and reviews.
-    secs / 86_400.0
+    (secs + local_offset_secs()) / 86_400.0
+}
+
+/// Seconds to add to UTC for the device's local time, now (0 if the system does not tell).
+#[cfg(unix)]
+fn local_offset_secs() -> f64 {
+    unsafe {
+        let t = libc::time(std::ptr::null_mut());
+        let mut tm: libc::tm = std::mem::zeroed();
+        if libc::localtime_r(&t, &mut tm).is_null() { 0.0 } else { tm.tm_gmtoff as f64 }
+    }
+}
+
+#[cfg(windows)]
+fn local_offset_secs() -> f64 {
+    use windows_sys::Win32::System::Time::{GetTimeZoneInformation, TIME_ZONE_INFORMATION};
+    unsafe {
+        let mut z: TIME_ZONE_INFORMATION = std::mem::zeroed();
+        // Minutes from local time to UTC; the result tells whether standard (1) or daylight (2) time is in force.
+        let bias = match GetTimeZoneInformation(&mut z) {
+            0 => z.Bias,
+            1 => z.Bias + z.StandardBias,
+            2 => z.Bias + z.DaylightBias,
+            _ => 0,
+        };
+        bias as f64 * -60.0
+    }
 }
 
 // ------------------------------------------------------------------------------------------------ web
@@ -490,5 +515,20 @@ impl Host for AndroidHost {
 
     fn now_days(&self) -> f64 {
         now_days_local()
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    #[test]
+    fn days_are_local() {
+        // The system's own `date` says how far from UTC this computer is (+0100, -0530…).
+        let out = std::process::Command::new("date").arg("+%z").output().unwrap();
+        let z = String::from_utf8(out.stdout).unwrap();
+        let n: i64 = z.trim().parse().unwrap();
+        let want = (n / 100 * 3600 + n % 100 * 60) as f64;
+        assert_eq!(super::local_offset_secs(), want, "{z}");
+        let utc = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs_f64() / 86_400.0;
+        assert!((super::now_days_local() - utc - want / 86_400.0).abs() < 1e-3);
     }
 }

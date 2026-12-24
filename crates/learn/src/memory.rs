@@ -142,9 +142,10 @@ impl Memory {
         }
     }
 
-    /// Updates the streak when the daily goal is reached. One missed day is forgiven (repairable streak).
+    /// Updates the streak when the daily goal is reached. One missed day is forgiven (repairable streak). The day after
+    /// today may be counted already: the date steps back by one on a flight to the west.
     pub fn goal_reached(&mut self, day: i64) {
-        if self.last_day == day {
+        if self.last_day == day || self.last_day == day + 1 {
             return;
         }
         let gap = day - self.last_day;
@@ -155,5 +156,29 @@ impl Memory {
     /// Streak as shown today (0 if it has lapsed).
     pub fn current_streak(&self, day: i64) -> u32 {
         if day - self.last_day <= 2 { self.streak } else { 0 }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_streak_survives_a_day_that_steps_back() {
+        // Flight to the west, or a version that starts counting days in local time: the day may go back by one.
+        let mut m = Memory::default();
+        for day in 100..105 {
+            m.goal_reached(day);
+        }
+        assert_eq!((m.last_day, m.streak), (104, 5));
+        m.goal_reached(103);
+        assert_eq!((m.last_day, m.streak), (104, 5));
+        m.goal_reached(104);
+        m.goal_reached(105);
+        assert_eq!((m.last_day, m.streak), (105, 6));
+        // A clock that was years ahead does not block the streak for years.
+        m.last_day = 9_000;
+        m.goal_reached(106);
+        assert_eq!((m.last_day, m.streak), (106, 1));
     }
 }

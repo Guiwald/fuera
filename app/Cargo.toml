@@ -39,6 +39,12 @@ android_logger = "0.15"
 jni = "0.21"
 sys-locale = "0.3"
 
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_System_Time"] }
+
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 cpal = { version = "0.18", features = ["wasm-bindgen"] }
 wasm-bindgen = "0.2"

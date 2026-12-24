@@ -13,6 +13,8 @@
 - **Sauvegarde** (applis) : un fichier de progrès abîmé ne fait plus repartir de zéro, le jeu reprend sa copie ou ce qui
   reste lisible. Si l'enregistrement échoue (mémoire pleine), il est retenté à l'action suivante.
 - **Navigateur** : jouer dans deux onglets n'efface plus les progrès de l'un ou de l'autre.
+- **Séance du jour** (applis) : le jour change à minuit, heure de l'appareil, et non plus à minuit UTC (1 h ou 2 h du
+  matin en France et en Espagne). La série de jours ne casse pas si la date recule d'un jour (voyage vers l'ouest).
 - Android : la mémoire utilisée par chaque vibration, partage ou lecture à voix haute est rendue aussitôt.
 
 ## 1.1.0

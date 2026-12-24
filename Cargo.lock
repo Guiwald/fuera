@@ -800,6 +800,7 @@ dependencies = [
  "fuera-ui",
  "jni 0.21.1",
  "js-sys",
+ "libc",
  "log",
  "softbuffer",
  "sys-locale",
@@ -808,6 +809,7 @@ dependencies = [
  "wasm-bindgen-futures",
  "web-sys",
  "web-time",
+ "windows-sys 0.61.2",
  "winit",
 ]
 
