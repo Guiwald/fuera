@@ -277,7 +277,8 @@ impl AndroidHost {
         let vm = unsafe { jni::JavaVM::from_raw(self.app.vm_as_ptr() as *mut jni::sys::JavaVM) }.ok()?;
         let mut env = vm.attach_current_thread().ok()?;
         let activity = unsafe { jni::objects::JObject::from_raw(self.app.activity_as_ptr() as jni::sys::jobject) };
-        let r = f(&mut env, &activity);
+        // The thread stays attached to the JVM: without a frame, every local reference would live as long as the game.
+        let r = env.with_local_frame(16, |env| f(env, &activity));
         if env.exception_check().unwrap_or(false) {
             let _ = env.exception_describe();
             let _ = env.exception_clear();
@@ -313,8 +314,8 @@ impl Host for AndroidHost {
                 .l()?;
             // Android 13 et plus : usage MEDIA, la vibration d'un jeu. Sans usage, Android 14 la range en retour
             // tactile, et le réglage système des vibrations au toucher, souvent coupé, la fait taire (Bouchon !
-            // v0.4.2). VibrationAttributes n'existe pas avant Android 13 : l'exception est effacée et l'on vibre
-            // sans usage, comme avant.
+            // v0.4.2). Avant Android 13, USAGE_MEDIA et createForUsage n'existent pas : l'exception est effacée et
+            // l'on vibre sans usage, comme avant.
             let media = (|| -> jni::errors::Result<()> {
                 let usage = env.get_static_field("android/os/VibrationAttributes", "USAGE_MEDIA", "I")?.i()?;
                 let attrs = env
