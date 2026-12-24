@@ -74,7 +74,14 @@ impl Runner {
         }
     }
 
+    fn audio_lost(&self) -> bool {
+        self.audio.as_ref().is_some_and(|a| a.lost())
+    }
+
     fn ensure_audio(&mut self) {
+        if self.audio_lost() {
+            self.audio = None;
+        }
         if self.audio.is_none() {
             self.audio = audio::Audio::open();
         } else if let Some(a) = &self.audio {
@@ -251,6 +258,10 @@ impl ApplicationHandler for Runner {
         self.last = now;
         self.app.update(dt);
         let sounds = self.app.take_sounds();
+        // Keyboard, or the end of a move: no touch has opened the sound again.
+        if !sounds.is_empty() && self.audio_lost() {
+            self.ensure_audio();
+        }
         if let Some(a) = &self.audio {
             for s in sounds {
                 a.play(s);

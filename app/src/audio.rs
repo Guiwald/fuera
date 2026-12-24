@@ -1,5 +1,6 @@
 //! Sound output: a tiny mixer of one-shot voices on the default output device.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
@@ -15,6 +16,8 @@ pub struct Audio {
     stream: cpal::Stream,
     voices: Arc<Mutex<Vec<Voice>>>,
     rate: u32,
+    /// The stream is dead (headphones unplugged, output changed): it never plays again.
+    lost: Arc<AtomicBool>,
     cache: Mutex<Vec<(String, Arc<Vec<f32>>)>>,
 }
 
@@ -27,19 +30,25 @@ impl Audio {
         let fmt = config.sample_format();
         let sc: cpal::StreamConfig = config.into();
         let voices: Arc<Mutex<Vec<Voice>>> = Arc::new(Mutex::new(Vec::new()));
+        let lost = Arc::new(AtomicBool::new(false));
         let stream = match fmt {
-            cpal::SampleFormat::F32 => build::<f32>(&device, sc, voices.clone()),
-            cpal::SampleFormat::I16 => build::<i16>(&device, sc, voices.clone()),
-            cpal::SampleFormat::U16 => build::<u16>(&device, sc, voices.clone()),
-            cpal::SampleFormat::I32 => build::<i32>(&device, sc, voices.clone()),
+            cpal::SampleFormat::F32 => build::<f32>(&device, sc, voices.clone(), lost.clone()),
+            cpal::SampleFormat::I16 => build::<i16>(&device, sc, voices.clone(), lost.clone()),
+            cpal::SampleFormat::U16 => build::<u16>(&device, sc, voices.clone(), lost.clone()),
+            cpal::SampleFormat::I32 => build::<i32>(&device, sc, voices.clone(), lost.clone()),
             _ => None,
         }?;
         stream.play().ok()?;
-        Some(Audio { stream, voices, rate, cache: Mutex::new(Vec::new()) })
+        Some(Audio { stream, voices, rate, lost, cache: Mutex::new(Vec::new()) })
     }
 
     pub fn resume(&self) {
         let _ = self.stream.play();
+    }
+
+    /// To be opened again, on the output now in use.
+    pub fn lost(&self) -> bool {
+        self.lost.load(Ordering::Relaxed)
     }
 
     pub fn play(&self, s: Sfx) {
@@ -87,7 +96,12 @@ impl Audio {
     }
 }
 
-fn build<T: SizedSample + FromSample<f32>>(device: &cpal::Device, config: cpal::StreamConfig, voices: Arc<Mutex<Vec<Voice>>>) -> Option<cpal::Stream> {
+fn build<T: SizedSample + FromSample<f32>>(
+    device: &cpal::Device,
+    config: cpal::StreamConfig,
+    voices: Arc<Mutex<Vec<Voice>>>,
+    lost: Arc<AtomicBool>,
+) -> Option<cpal::Stream> {
     let ch = config.channels.max(1) as usize;
     device
         .build_output_stream(
@@ -117,7 +131,13 @@ fn build<T: SizedSample + FromSample<f32>>(device: &cpal::Device, config: cpal::
                 }
                 vs.retain(|v| v.pos < v.samples.len());
             },
-            |e| log::warn!("audio: {e}"),
+            move |e| {
+                log::warn!("audio: {e}");
+                // The others are passing (late buffer) or harmless (output followed by the system).
+                if matches!(e.kind(), cpal::ErrorKind::DeviceNotAvailable | cpal::ErrorKind::StreamInvalidated | cpal::ErrorKind::HostUnavailable) {
+                    lost.store(true, Ordering::Relaxed);
+                }
+            },
             None,
         )
         .ok()

@@ -15,6 +15,8 @@
 - **Navigateur** : jouer dans deux onglets n'efface plus les progrès de l'un ou de l'autre.
 - **Séance du jour** (applis) : le jour change à minuit, heure de l'appareil, et non plus à minuit UTC (1 h ou 2 h du
   matin en France et en Espagne). La série de jours ne casse pas si la date recule d'un jour (voyage vers l'ouest).
+- **Son** (applis) : il revient dès le geste suivant quand la sortie change en jeu (casque débranché, par exemple). Avant,
+  il restait coupé jusqu'au passage du jeu en arrière-plan.
 - Android : la mémoire utilisée par chaque vibration, partage ou lecture à voix haute est rendue aussitôt.
 
 ## 1.1.0
